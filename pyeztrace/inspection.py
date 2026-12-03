@@ -42,12 +42,12 @@ def finite_float(value):
 
 
 class Snapshot:
-    def __init__(self, path):
+    def __init__(self, path, *, summary_only=False):
         with open_regular_file(Path(path)) as source:
             raw = source.read(MAX_FILE_BYTES + 1)
         if len(raw) > MAX_FILE_BYTES:
             raise InspectionError('source_too_large', 'Source exceeds 64 MiB; select a smaller log segment')
-        self.fingerprint = hashlib.sha256(raw).hexdigest()
+        self.fingerprint = None if summary_only else hashlib.sha256(raw).hexdigest()
         self.source = {'sha256': self.fingerprint, 'bytes': len(raw)}
         self.warnings = []
         self.rows = []
@@ -75,11 +75,13 @@ class Snapshot:
             if not isinstance(run, str) or not run:
                 malformed += 1
                 continue
-            row['_run'] = run
-            row['_line'] = number
-            self.rows.append(row)
-            summary = self.runs.setdefault(run, {'run_id': run, 'name': None,
-                                                'status': 'unknown', 'calls': 0})
+            if not summary_only:
+                row['_run'] = run
+                row['_line'] = number
+                self.rows.append(row)
+            summary = self.runs.get(run)
+            if summary is None:
+                summary = self.runs[run] = {'run_id': run, 'name': None, 'status': 'unknown', 'calls': 0}
             event = data.get('event')
             if event == 'run_start':
                 summary.update(name=row.get('function'), status='incomplete')
@@ -104,7 +106,13 @@ class Snapshot:
             elif event in ('end', 'error'):
                 call['status'] = data.get('status', 'error' if event == 'error' else 'success')
                 call['duration'] = row.get('duration')
-            call['records'].append(row)
+            if not summary_only:
+                call['records'].append(row)
+            elif event == 'error':
+                # This mode has no raw payload or cursor consumers.
+                call['records'][:] = [{'data': {'event': 'error',
+                                                'exception_type': data.get('exception_type'),
+                                                'origin': data.get('origin')}}]
         if malformed:
             self.warnings.append({'code': 'malformed_records', 'count': malformed})
 

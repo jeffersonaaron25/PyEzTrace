@@ -10,6 +10,8 @@ A dependency-free, lightweight Python tracing and logging library with hierarchi
 
 Requires Python 3.9 or newer.
 
+[Agent skill: set up tracing and debug locally](skills/pyeztrace/SKILL.md)
+
 ## Is PyEzTrace right for this task?
 
 - [Standard logging and PyEzTrace](https://jeffersonaaron25.github.io/PyEzTrace/standard-logging/): messages, call trees, and how they fit together.

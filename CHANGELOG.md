@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Add a local compact failure summary with default ASCII text and optional JSON.
+- Include a portable agent skill for setup and targeted local debugging.
+- Preserve 0.2.0 privacy hardening for exception details and trace files.
+
 ## 0.2.0
 - Added versioned JSON event envelopes and explicit run scopes.
 - Added bounded JSON runs/tree/call/path/errors/payload inspection with structured errors and snapshot cursors.

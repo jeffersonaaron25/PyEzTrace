@@ -15,16 +15,22 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv):
     command = argv[0]
+    summary_requested = command == 'errors' and '--summary' in argv[1:]
+    summary_json = ('--json' in argv[1:] or '--format=json' in argv[1:]
+                    or any(a == '--format' and b == 'json' for a, b in zip(argv, argv[1:])))
     try:
         parser = Parser(prog=f'pyeztrace {command}', allow_abbrev=False)
         parser.add_argument('log_file')
         if command in ('call', 'path', 'payload'):
             parser.add_argument('call_id')
         parser.add_argument('--run')
-        parser.add_argument('--format', choices=['json', 'text'], default='json')
+        parser.add_argument('--format', choices=['json', 'text'])
         if command in ('runs', 'tree', 'errors'):
             parser.add_argument('--limit', type=int, default=100)
             parser.add_argument('--cursor')
+        if command == 'errors':
+            parser.add_argument('--summary', action='store_true', help='show a compact metadata-only failure summary')
+            parser.add_argument('--json', action='store_true', help='use JSON for --summary')
         if command == 'payload':
             parser.add_argument('--max-bytes', type=int, default=8192)
         args = parser.parse_args(argv[1:])
@@ -32,7 +38,17 @@ def main(argv):
             raise InspectionError('invalid_arguments', '--limit must be between 1 and 1000')
         if hasattr(args, 'max_bytes') and not 1 <= args.max_bytes <= 65536:
             raise InspectionError('invalid_arguments', '--max-bytes must be between 1 and 65536')
-        snapshot = Snapshot(args.log_file)
+        if getattr(args, 'json', False) and (not args.summary or args.format == 'text'):
+            raise InspectionError('invalid_arguments', '--json requires --summary and is incompatible with --format text')
+        if getattr(args, 'summary', False) and args.cursor:
+            raise InspectionError('invalid_arguments', '--summary does not accept a cursor')
+        snapshot = Snapshot(args.log_file, summary_only=getattr(args, 'summary', False))
+        if getattr(args, 'summary', False):
+            from pyeztrace.error_summary import render_summary, summarize
+            ascii_text = not args.json and args.format != 'json'
+            result = summarize(snapshot, args.run, ascii_text=ascii_text, limit=args.limit)
+            sys.stdout.write(render_summary(result, ascii_text))
+            return 0
         cursor = None
         if command in ('call', 'path', 'payload'):
             call = snapshot.find(args.call_id, args.run)
@@ -61,7 +77,7 @@ def main(argv):
         raw = encoded(result)
         if len(raw) > MAX_OUTPUT_BYTES:
             raise InspectionError('output_too_large', 'Output exceeds 256 KiB; lower --limit or use payload')
-        output = raw.decode() if args.format == 'json' else json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
+        output = raw.decode() if args.format != 'text' else json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)
         if len(output.encode('utf-8')) > MAX_OUTPUT_BYTES:
             raise InspectionError('output_too_large', 'Output exceeds 256 KiB; lower --limit')
         sys.stdout.write(output + '\n')
@@ -70,5 +86,11 @@ def main(argv):
         return 0
     except (OSError, InspectionError, RecursionError, UnicodeError) as exc:
         code = getattr(exc, 'code', 'io_error' if isinstance(exc, OSError) else 'invalid_record')
-        sys.stderr.write(json.dumps({'schema_version': 1, 'error': {'code': code, 'message': str(exc)}}) + '\n')
+        if summary_requested and not summary_json:
+            sys.stderr.write(f'INPUT_ERROR | {code}\n')
+        else:
+            error = {'code': code}
+            if not summary_requested:
+                error['message'] = str(exc)
+            sys.stderr.write(json.dumps({'schema_version': 1, 'error': error}) + '\n')
         return 2 if code == 'invalid_arguments' else 1

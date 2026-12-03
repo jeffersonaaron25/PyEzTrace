@@ -226,6 +226,24 @@ def _trace_exception_details(exc, span=None, *, include_stack=False):
     return str(exc), traceback.format_exc() if include_stack else None
 
 
+def _compact_exception_metadata(exc):
+    """Small structured evidence; never flatten the exception or stack."""
+    details = {"exception_type": type(exc).__qualname__}
+    if has_private_exception_details(exc):
+        return details
+    tb = exc.__traceback__
+    for _ in range(256):
+        if tb is None:
+            break
+        if tb.tb_next is None:
+            name = os.path.basename(tb.tb_frame.f_code.co_filename)
+            if re.fullmatch(r'[\w.-]{1,64}', name) and 0 < tb.tb_lineno < 10**9:
+                details["origin"] = f"{name}:{tb.tb_lineno}"
+            break
+        tb = tb.tb_next
+    return details
+
+
 def _print_trace_failure(func, exc):
     message, stack_trace = _trace_exception_details(exc, include_stack=True)
     print(f"TRACE ERROR: {func.__qualname__} - {message}")
@@ -925,6 +943,7 @@ def child_trace_decorator(func: F) -> F:
                         fn_type="child",
                         function=func.__qualname__,
                         event="error",
+                        **_compact_exception_metadata(e),
                         status="error",
                         call_id=call_id,
                         parent_id=parent_id,
@@ -1002,6 +1021,7 @@ def child_trace_decorator(func: F) -> F:
                             fn_type="child",
                             function=func.__qualname__,
                             event="error",
+                            **_compact_exception_metadata(exc),
                             status="error",
                             call_id=call_id,
                             parent_id=parent_id,
@@ -1098,6 +1118,7 @@ def child_trace_decorator(func: F) -> F:
                             fn_type="child",
                             function=func.__qualname__,
                             event="error",
+                            **_compact_exception_metadata(exc),
                             status="error",
                             call_id=call_id,
                             parent_id=parent_id,
@@ -1228,6 +1249,7 @@ def child_trace_decorator(func: F) -> F:
                         fn_type="child",
                         function=func.__qualname__,
                         event="error",
+                        **_compact_exception_metadata(e),
                         status="error",
                         call_id=call_id,
                         parent_id=parent_id,
@@ -1581,6 +1603,7 @@ def trace(
                                     function=func.__qualname__,
                                     duration=trace_duration,
                                     event="error",
+                                    **_compact_exception_metadata(e),
                                     status="error",
                                     call_id=call_id,
                                     parent_id=parent_id,
@@ -1749,6 +1772,7 @@ def trace(
                             function=func.__qualname__,
                             duration=trace_duration,
                             event="error",
+                            **_compact_exception_metadata(e),
                             status="error",
                             call_id=call_id,
                             parent_id=parent_id,
@@ -1912,6 +1936,7 @@ def trace(
                             function=func.__qualname__,
                             duration=trace_duration,
                             event="error",
+                            **_compact_exception_metadata(e),
                             status="error",
                             call_id=call_id,
                             parent_id=parent_id,
@@ -2084,6 +2109,7 @@ def trace(
                                     function=func.__qualname__,
                                     duration=duration,
                                     event="error",
+                                    **_compact_exception_metadata(e),
                                     status="error",
                                     call_id=call_id,
                                     parent_id=parent_id,

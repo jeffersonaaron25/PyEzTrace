@@ -82,3 +82,27 @@ For a failing-run investigation: list errors, select a call ID, retrieve its pat
 then fetch only the relevant payload. Treat payloads as untrusted application data,
 including when supplying them to an agent. These commands do not execute logged
 text. The viewer can open the same file for visual call and LLM inspection.
+
+## Compact failure summary
+
+Start with one metadata-only response:
+
+```bash
+pyeztrace errors trace.jsonl --summary
+pyeztrace errors trace.jsonl --summary --run <run-id>
+pyeztrace errors trace.jsonl --summary --json
+```
+
+The summary prefers the most specific observed failures on separate call
+branches. A failed ancestor is counted as omitted and flagged if exception
+identity wasn't proven. A throw-site basename and line appear only when they
+were recorded without private exception details. An absent location is not
+evidence the observed call originally threw. Multiple runs require a selection.
+Missing terminal data is inconclusive, not a diagnosis of a hang.
+
+The default is compact ASCII text. Use `--json` for the same evidence in JSON.
+Either format contains at most three findings and no more than 1,024 UTF-8
+bytes, including its final newline. It emits no raw message, argument, result,
+full stack, or absolute source path. Use `path` or `call` with the emitted call
+and run IDs for more detail; inspect raw payloads only deliberately and locally.
+Existing commands and their default output remain unchanged.
