@@ -10,6 +10,8 @@ A dependency-free, lightweight Python tracing and logging library with hierarchi
 
 Requires Python 3.9 or newer.
 
+[Agent skill: set up tracing and debug locally](skills/pyeztrace/SKILL.md)
+
 ## Is PyEzTrace right for this task?
 
 - [Standard logging and PyEzTrace](https://jeffersonaaron25.github.io/PyEzTrace/standard-logging/): messages, call trees, and how they fit together.
@@ -595,9 +597,8 @@ Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTIN
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-### 0.2.0 development
+### New in 0.2.0
 
-The development branch adds [agent inspection commands](docs/agent-cli.md) and
-[optional local LLM tracing](docs/llm-tracing.md). SDKs remain optional; the core
-has no required dependencies. See the [development contract](docs/design/0.2.0.md)
-for scope and release gates. These additions are not part of published 0.1.6.
+PyEZTrace 0.2.0 adds [agent inspection commands](docs/agent-cli.md) and
+[optional local LLM tracing](docs/llm-tracing.md). The core has no required
+dependencies. Install the SDK extra for the integration you use.
